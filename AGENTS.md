@@ -10,7 +10,7 @@ Maintain an application-first collection of self-hosting deployment templates. R
 - Keep a portable `compose.yaml` and `.env.example` alongside its README once implemented. Use `scripts/` and `tests/` when necessary.
 - Put provider-specific config and deployment instructions under `platforms/<provider>/`. Share upstream image versions and application initialization logic where practicable.
 - Do not create placeholders for unsupported providers or claim an adapter is working until validated.
-- Use small, focused pull requests. Preserve upstream attribution and licence notices; check the upstream licence and platform publishing rules before distributing configurations. Do not select an outbound repository licence without maintainer agreement.
+- Use small, focused pull requests. Preserve upstream attribution and licence notices; check the upstream licence and platform publishing rules before distributing configurations. Original repository contributions use the MIT licence; third-party materials retain their upstream licences. Do not change the repository licence without maintainer agreement.
 
 ## Workflow for each template
 

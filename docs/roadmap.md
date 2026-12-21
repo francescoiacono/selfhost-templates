@@ -4,7 +4,7 @@ Start small: deliver one genuinely useful deployment, validate it, then expand b
 
 ## Phase 1 — First template
 
-- [ ] Confirm the repository licence for original contributions.
+- [x] Select the MIT licence for original repository contributions.
 - [ ] Verify PieFed's upstream release, licence, official setup and marketplace gap again before publication.
 - [ ] Build the portable PieFed Compose baseline.
 - [ ] Run clean-start, restart/persistence and background-task smoke tests.

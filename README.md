@@ -41,4 +41,6 @@ Only create directories and files when they are needed.
 
 Read [AGENTS.md](AGENTS.md), the [template standard](docs/template-standard.md) and the [roadmap](docs/roadmap.md).
 
-Third-party applications retain their own licences. A licence for original repository contributions must be selected before distribution.
+## Licence
+
+Original contributions to this repository are licensed under the [MIT License](LICENSE). Third-party applications, container images and other upstream materials retain their own respective licences.
