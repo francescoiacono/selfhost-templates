@@ -8,9 +8,9 @@ Develop and test a portable Docker Compose baseline, then adapt it to hosting pl
 
 | Application | Docker Compose | Railway |
 | --- | --- | --- |
-| [PieFed](templates/piefed/README.md) | Planned | Planned |
+| [PieFed](templates/piefed/README.md) | Draft | Planned |
 
-**Early development:** no templates are ready to deploy yet. Railway is the first marketplace target; other platforms will be added only as their specific configurations are implemented and tested.
+**Early development** — PieFed has a runnable Compose draft under validation. Railway is the first marketplace target; other platforms will be added only as their specific configurations are implemented and tested.
 
 ## Repository layout
 
