@@ -12,7 +12,8 @@ Start small: deliver one genuinely useful deployment, validate it, then expand b
 - [x] Confirm the complete image in [GitHub Actions](https://github.com/francescoiacono/selfhost-templates/actions/runs/50843296807) and restore a disposable database dump.
 - [ ] Rehearse full recovery and version upgrades before production use.
 - [x] Add CI for repeatable local validation.
-- [ ] Add and validate a [Railway adapter](https://github.com/francescoiacono/selfhost-templates/issues/5) using the current Infrastructure as Code specification.
+- [x] Build the [Railway IaC draft](../templates/piefed/platforms/railway/README.md) and exercise the combined container locally.
+- [ ] After separate approval, validate a fresh Railway deployment, private networking, secrets, HTTPS, recovery and observed costs.
 - [ ] Publish after approval and document the listing and observed hosting requirements.
 
 ## Phase 2 — Learn and improve
