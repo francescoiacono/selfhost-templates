@@ -1,0 +1,35 @@
+name: PieFed
+on:
+  pull_request:
+    paths:
+      - templates/piefed/**
+      - .github/workflows/piefed.yml
+  push:
+    branches: [main]
+    paths:
+      - templates/piefed/**
+      - .github/workflows/piefed.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: templates/piefed
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate example with ephemeral values
+        run: |
+          SERVER_NAME=127.0.0.1:8030 SECRET_KEY=$(openssl rand -hex 32) \
+            POSTGRES_PASSWORD=$(openssl rand -hex 32) docker compose --env-file .env.example config -q
+      - name: Build pinned upstream release
+        run: ./scripts/build.sh
+      - name: Exercise disposable Compose stack
+        run: python3 tests/smoke.py

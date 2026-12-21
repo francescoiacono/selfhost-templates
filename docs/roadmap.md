@@ -5,11 +5,14 @@ Start small: deliver one genuinely useful deployment, validate it, then expand b
 ## Phase 1 — First template
 
 - [x] Select the MIT licence for original repository contributions.
-- [ ] Verify PieFed's upstream release, licence, official setup and marketplace gap again before publication.
-- [ ] Build the portable PieFed Compose baseline.
-- [ ] Run clean-start, restart/persistence and background-task smoke tests.
-- [ ] Add CI for repeatable local validation.
-- [ ] Add and validate a Railway adapter using the current Infrastructure as Code specification.
+- [x] Review PieFed v1.9.8, licence and upstream production setup.
+- [ ] Recheck the release and marketplace gap before publication.
+- [x] Build the portable PieFed Compose baseline.
+- [x] Exercise clean start, restart, recreation and background processing with the [documented local storage workaround](../templates/piefed/README.md#validation).
+- [x] Confirm the complete image in [GitHub Actions](https://github.com/francescoiacono/selfhost-templates/actions/runs/50843296807) and restore a disposable database dump.
+- [ ] Rehearse full recovery and version upgrades before production use.
+- [x] Add CI for repeatable local validation.
+- [ ] Add and validate a [Railway adapter](https://github.com/francescoiacono/selfhost-templates/issues/5) using the current Infrastructure as Code specification.
 - [ ] Publish after approval and document the listing and observed hosting requirements.
 
 ## Phase 2 — Learn and improve
