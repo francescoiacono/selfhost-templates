@@ -1,29 +1,44 @@
 # Selfhost Templates
 
-A collection of reproducible, one-click deployment configurations for self-hosted open-source applications.
+A collection of reproducible deployment configurations for self-hosted open-source applications.
 
-The project is application-first and platform-agnostic: develop and test a portable Docker Compose baseline, then adapt it to individual hosting platforms without duplicating application code.
+Develop and test a portable Docker Compose baseline, then adapt it to hosting platforms while keeping application-specific knowledge in one place.
 
-## Current status
-
-Early development. No templates are ready for production deployment yet.
+## Template catalogue
 
 | Application | Docker Compose | Railway |
 | --- | --- | --- |
-| PieFed | Planned | Planned |
+| [PieFed](templates/piefed/README.md) | Planned | Planned |
 
-Railway is the first marketplace target. Additional platforms will be supported when their configurations and deployment tests are ready.
+**Early development:** no templates are ready to deploy yet. Railway is the first marketplace target; other platforms will be added only as their specific configurations are implemented and tested.
 
-## Design principles
+## Repository layout
 
-- Prefer official upstream container images and pin tested versions.
-- Keep persistent data, network boundaries, and secrets explicit.
-- Minimise hosting cost and maintenance without sacrificing reliability.
-- Publish only original, tested deployment configurations and respect upstream licences.
-- Keep platform-specific differences isolated; do not introduce a generator before real duplication warrants one.
+```text
+templates/<application>/
+  README.md
+  compose.yaml                 # Portable baseline (when implemented)
+  .env.example                 # Defaults/placeholders, never real credentials
+  scripts/                     # Shared initialization and maintenance
+  tests/                       # Application-specific smoke tests
+  platforms/<platform>/         # Platform-specific configuration and notes
+docs/
+  template-standard.md
+  roadmap.md
+```
+
+Only create directories and files when they are needed.
+
+## Principles
+
+- Prefer official upstream images and pin tested versions.
+- Make persistent storage, network boundaries and required configuration explicit.
+- Keep deployments affordable without sacrificing security or correctness.
+- Publish original deployment configurations, not duplicate marketplace listings.
+- Add new platform adapters incrementally rather than inventing a deployment generator up front.
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) for repository conventions and [the template standard](docs/template-standard.md) for the release checklist once the project foundation has been reviewed.
+Read [AGENTS.md](AGENTS.md), the [template standard](docs/template-standard.md) and the [roadmap](docs/roadmap.md).
 
-Third-party applications retain their own licences. A licence for the original repository contributions will be selected before public template distribution.
+Third-party applications retain their own licences. A licence for original repository contributions must be selected before distribution.
