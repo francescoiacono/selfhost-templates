@@ -1,6 +1,6 @@
 # PieFed with Docker Compose
 
-**Draft · PieFed v1.9.8** — a single-host deployment for a federated discussion site.
+**Local tested · PieFed v1.9.8** — a single-host deployment for a federated discussion site.
 See [validation](#validation) for the tested configuration and limits. No provider adapter is included.
 
 ## Source and requirements
@@ -125,8 +125,10 @@ Skip setup. Check the domain, login, representative posts and media, queue proce
 
 After building, run `python3 tests/smoke.py` from this directory. It generates disposable credentials and ports in a random project, exercises the real interactive initializer, checks refusal on repeat, checks service health and private ports, rejects a bad password and uses the alpha API to log in, create a local-only community and publish a post. It queues a real Celery cleanup against an aged, future-scheduled fixture and waits for the scheduled send-queue timestamp to advance. It rechecks login, post, community ID, a shared media marker and Redis after restart and after down/up. Cleanup targets only that project and its volumes. CI repeats configuration, build and smoke checks without deployment credentials.
 
-On 2026-12-21, Docker Engine 29.9.2 and Compose 2.40.3 on Linux amd64 passed configuration checks and the above service, API, background and persistence checks with PostgreSQL 17.12 and Redis 7.2.17. The local build needed a temporary network CA mount. To fit the 8 GB VFS filesystem, the local test used a flattened image with its original Python environment mounted read-only. The first run needed manual assistance at the password prompt. Confirm the normal image and fully automated path in CI before promotion.
+On 2026-12-21, Docker Engine 29.9.2 and Compose 2.40.3 on Linux amd64 passed configuration checks and the above service, API, background and persistence checks with PostgreSQL 17.12 and Redis 7.2.17. The local build needed a temporary network CA mount. To fit the 8 GB VFS filesystem, the local test used a flattened image with its original Python environment mounted read-only. After adjusting input timing for the terminal prompt, the local test passed unattended, including repeat setup refusal and cleanup. [GitHub Actions](https://github.com/francescoiacono/selfhost-templates/actions/runs/50843296807) independently passed configuration, the complete image build and the same smoke test with the checked-in Compose file.
+
+A custom-format PostgreSQL dump restored into a second disposable database in the same cluster. Queries there confirmed the administrator role assignment, community and test post.
 
 A light-load snapshot with one web worker and one Celery process showed about 730 MiB combined proportional memory across the five services (Linux smaps_rollup, sampled sequentially) and a 16 MB PostgreSQL database. This excludes build space, host overhead and realistic media or federation load. The rootless daemon lacked per-container cgroup accounting.
 
-Unverified areas include backup restoration, version upgrades, arm64, browser sessions, public HTTPS, mail delivery, notification delivery, long-period jobs, load and federation. Optional discovery and disposable address list downloads failed local TLS verification. Upstream reported translation errors during compilation. Check all of these before production use. The [Railway notes](platforms/railway/README.md) remain planning only. Recheck marketplace availability and eligibility before considering distribution.
+Unverified areas include full recovery with Redis and media, version upgrades, arm64, browser sessions, public HTTPS, mail delivery, notification delivery, long-period jobs, load and federation. Optional discovery and disposable address list downloads failed local TLS verification. Upstream reported translation errors during compilation. Check all of these before production use. The [Railway notes](platforms/railway/README.md) remain planning only. Recheck marketplace availability and eligibility before considering distribution.

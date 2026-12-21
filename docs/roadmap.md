@@ -9,9 +9,10 @@ Start small: deliver one genuinely useful deployment, validate it, then expand b
 - [ ] Recheck the release and marketplace gap before publication.
 - [x] Build the portable PieFed Compose baseline.
 - [x] Exercise clean start, restart, recreation and background processing with the [documented local storage workaround](../templates/piefed/README.md#validation).
-- [ ] Confirm the complete image in CI and rehearse restore and upgrade before promotion.
+- [x] Confirm the complete image in [GitHub Actions](https://github.com/francescoiacono/selfhost-templates/actions/runs/50843296807) and restore a disposable database dump.
+- [ ] Rehearse full recovery and version upgrades before production use.
 - [x] Add CI for repeatable local validation.
-- [ ] Add and validate a Railway adapter using the current Infrastructure as Code specification.
+- [ ] Add and validate a [Railway adapter](https://github.com/francescoiacono/selfhost-templates/issues/5) using the current Infrastructure as Code specification.
 - [ ] Publish after approval and document the listing and observed hosting requirements.
 
 ## Phase 2 — Learn and improve
