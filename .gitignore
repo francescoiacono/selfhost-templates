@@ -1,0 +1,21 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+.secrets/
+secrets/
+
+# Disposable local application data
+.data/
+.local/
+tmp/
+
+# Tooling
+.DS_Store
+node_modules/
+coverage/
+__pycache__/
+.pytest_cache/
