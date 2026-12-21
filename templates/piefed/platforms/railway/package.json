@@ -1,0 +1,14 @@
+{
+  "name": "piefed-railway",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "railway": "3.26.0",
+    "typescript": "7.1.2"
+  },
+  "scripts": {
+    "check": "tsc --noEmit --module nodenext --target es2022 --strict .railway/railway.ts && node tests/stack.mjs",
+    "smoke": "node tests/smoke.mjs"
+  }
+}

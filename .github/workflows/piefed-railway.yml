@@ -1,0 +1,34 @@
+name: PieFed Railway adapter
+on:
+  pull_request:
+    paths:
+      - templates/piefed/platforms/railway/**
+      - .github/workflows/piefed-railway.yml
+  push:
+    branches: [main]
+    paths:
+      - templates/piefed/platforms/railway/**
+      - .github/workflows/piefed-railway.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  adapter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: templates/piefed/platforms/railway
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: docker build -t piefed-railway:local .
+      - run: npm run smoke
