@@ -35,6 +35,7 @@ for (const svc of services) {
   assert.equal(Object.keys(svc.volumeAttachments).length, 1);
   const volume = volumes.find(v => v.address === mount.volume).name;
   assert.deepEqual(svc.deploy.multiRegionConfig, { [mount.volumeConfig.region]: { numReplicas: 1 } });
+  assert.equal(mount.volumeConfig.sizeMB, 5000);
   assert(!mounts.has(volume));
   mounts.add(volume);
   stack.volumes[volume] = {};

@@ -1,6 +1,6 @@
 # PieFed on Railway
 
-**Draft · tested locally only.** The [portable Compose installation](../../README.md) remains independent. This adapter is for a new, dedicated Railway project. It does not import a live Compose site. There is no published template or supported Railway deployment yet.
+**Draft · live trial completed with manual volume setup.** The [portable Compose installation](../../README.md) remains independent. This adapter is for a new, dedicated Railway project. It does not import a live Compose site. There is no published template or supported Railway deployment yet.
 
 ## Design
 
@@ -17,6 +17,12 @@ The [project definition](.railway/railway.ts) uses explicit Docker Official Imag
 The [Dockerfile](Dockerfile) installs the same verified PieFed v1.9.8 source, Python base digest, requirements and Supercronic as the portable build. It adds Nginx and a small runtime wrapper. The root entrypoint prepares mount permissions and switches to the unprivileged python account. Tini remains PID 1. Upstream media, temporary files and logs are symlinked to `/data/media`, `/data/tmp` and `/data/logs`. Keep `/data/state` with them. The entrypoint deliberately skips the upstream network downloads for community search and disposable domains. Refresh with `flask populate_community_search` as the application user after verifying outbound access.
 
 Gunicorn and Uvicorn listen only on loopback. Celery consumes the upstream celery, background and send queues. One Supercronic instance runs the upstream schedule. If any required child exits, the supervisor stops the others and fails the deployment process. A worker failure will interrupt web requests. There is no independent scaling or zero-downtime rollout. Keep one replica, disable sleeping and expect downtime on redeploy. Separate services would require a new shared-media design and a single scheduler owner.
+
+### Placement and storage
+
+Choose the shared `region` in the private definition before planning. Each service requests one replica through `multiRegionConfig` in its volume region. Check all six live placements before bootstrap. A service-level `deploy.region` alone let Railway use its US default in the trial, even though the SDK returned the requested Amsterdam value.
+
+The definition requests 5,000 MB per volume, matching the observed Hobby allocation. Check plan limits first. On existing deployments preserve actual sizes and names. Never shrink, move or recreate populated volumes to clear planner differences. If an apply fails, inspect the live inventory and run a fresh plan before retrying. Stop if any existing data could be detached, replaced or reset.
 
 ## Local validation
 
@@ -45,7 +51,7 @@ The [variable reference](https://docs.railway.com/variables/reference#railway-pr
 
 ## Review plan for [trial #7](https://github.com/francescoiacono/selfhost-templates/issues/7)
 
-This is a two-phase setup with a separate decision to admit users. It has not been tried on Railway. **No live plan, provisioning, domain attachment or exposure is authorized by these instructions.** Agree the target, budget limit, duration, region, hostname strategy and shutdown owner first. Obtain approval for authenticated planning and a separate approval for any billable changes. Recheck merged CI, the release and marketplace rules.
+This is a two-phase setup with a separate decision to admit users. **No live plan, provisioning, domain attachment or exposure is authorized by these instructions.** Agree the target, budget limit, duration, region, hostname strategy and shutdown owner first. Obtain approval for authenticated planning and a separate approval for any billable changes. Recheck merged CI, the release and marketplace rules.
 
 ### 1. Prepare the endpoint with ingress closed
 
@@ -116,7 +122,13 @@ The [marketplace search](https://railway.com/templates?q=PieFed) returned no mat
 
 ## Evidence, sizing and open risks
 
-On 2026-12-21, Node 24 and SDK 3.26.0 passed type and offline resource checks. CLI 5.91.2 confirmed plan file and target flags. No authenticated plan, apply, live deployment or publication was performed.
+On 2026-12-21, Node 24 and SDK 3.26.0 passed type and offline resource checks. CLI 5.91.2 confirmed plan file and target flags. The following day, an authorized trial used a dedicated environment and the generated-domain flow.
+
+**Live results (2026-12-22).** The first application build failed because Railway rejected the optional Dockerfile secret mount. With the mount removed and explicit replica placement, the branch built successfully. Reusing the trial environment after cleanup produced a partial apply with three services and no volumes. The CLI did not explain the failure. Railway accepted separately attached volumes with suffixed names. All three services and all three mounts then ran in Amsterdam. Matching the actual names and sizes in the private definition produced a no-change plan. A plan alone cannot validate a reapply.
+
+PostgreSQL and Redis had no public domains or TCP proxies. Railway marked all three generated secrets sealed. Migrations ran and Celery answered a ping. HTTPS returned 200 for readiness, 503 for the site and login and 403 for the notification stream. The gate remained closed after removing temporary credentials and redeploying. During the test window, the API reported closed registration and an administrator. An incorrect password returned 400 and a correct password returned 200. Creating a local-only community and post succeeded. The same login and post read passed after an application restart.
+
+**Publication gate.** [Railway requires a working deployment from scratch without manual fixes](https://docs.railway.com/templates/publish-and-share#publishing-terms). Test the final template itself in a fresh environment. Do not publish based on the manually recovered installation. See the [listing draft](MARKETPLACE.md).
 
 Docker 29.9.2 and Compose 2.40.3 on Linux amd64 exercised the combined runtime with the pinned private services. The build used a temporary CA bundle. Local execution used a flattened copy of the image filesystem to fit the 8 GB VFS daemon. Missing credentials left the database empty. The test verified migration, setup, wrong-password rejection, admin login, community and post creation, a real Celery cleanup, a scheduled send-queue run, internal notification delivery and rejection of public streaming. Restart and recreation preserved login, content and a media marker. Killing Uvicorn failed the container. Changing the configured hostname refused startup without removing the post. Redis data survived recreation and a fresh application volume was rejected against the populated database. CI builds the ordinary image and checks the same behavior.
 
@@ -124,4 +136,4 @@ A light-load, single-worker sample from Linux smaps_rollup was about 548 MiB pro
 
 [Railway pricing](https://docs.railway.com/pricing/plans) at review time listed standard usage at $10 per GB-month RAM, $20 per vCPU-month, $0.15 per GB-month volume storage and $0.05 per GB egress. Include plan minimums and backups. Three volumes exceed the free project's volume count. Trial and default Hobby sizes offer limited storage headroom. No Railway costs were measured.
 
-Still untested on Railway are the planner's source and digest handling, effective private endpoints, Redis command expansion, generated secret references, mount ownership and durability, healthcheck timing, restart behavior, custom DNS and TLS. Also outstanding are real uploads, SMTP, federation, long-period maintenance, upgrades, backup recovery, arm64 builds, load and sustained cost measurements.
+Outstanding Railway tests include automatic storage provisioning with the final settings, identity across reapply, database and Redis restarts, forwarded client IPs, custom DNS and TLS, uploads, SMTP, federation, long-period maintenance, upgrades, full backup recovery, arm64 builds, load and sustained costs. The trial tested the HTTPS API and application restart. Browser sessions and worker task completion still need live verification.

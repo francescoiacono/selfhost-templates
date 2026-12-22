@@ -10,7 +10,7 @@ Develop and test a portable Docker Compose baseline, then adapt it to hosting pl
 | --- | --- | --- |
 | [PieFed](templates/piefed/README.md) | Local tested | [Draft](templates/piefed/platforms/railway/README.md) |
 
-PieFed has passed the portable Compose smoke tests. The Railway adapter has local checks only. Platform validation and publication are pending.
+PieFed has passed the portable Compose smoke tests. The Railway draft passed a live generated-domain trial after manual storage setup. A clean template installation and publication remain pending.
 
 ## Repository layout
 

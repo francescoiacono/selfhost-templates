@@ -12,9 +12,9 @@ export function configuration(customDomain?: string) {
   if (customDomain !== undefined && (!customDomain || /(^|\.)railway\.app$/i.test(customDomain))) {
     throw new Error("Only pass an attached custom domain. Omit the argument for generated domains.");
   }
-  const data = volume("piefed-data", { region });
-  const database = volume("postgres-data", { region });
-  const queue = volume("redis-data", { region });
+  const data = volume("piefed-data", { region, sizeMB: 5000 });
+  const database = volume("postgres-data", { region, sizeMB: 5000 });
+  const queue = volume("redis-data", { region, sizeMB: 5000 });
 
   const db = service("postgres", {
     source: image("postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325"),
