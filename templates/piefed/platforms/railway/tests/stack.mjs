@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 // Exercise the real SDK definition without contacting Railway.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { createRailwayContext, project } from "railway/iac";
 import define, { configuration } from "../.railway/railway.ts";
 
+assert.doesNotMatch(readFileSync(new URL("../Dockerfile", import.meta.url), "utf8"), /--mount=type=secret/);
 const defaults = await define(createRailwayContext(), project);
 const customHost = "forum.localtest.me";
 const custom = configuration(customHost);
@@ -32,6 +34,8 @@ for (const svc of services) {
   const [mount] = Object.values(svc.volumeAttachments);
   assert.equal(Object.keys(svc.volumeAttachments).length, 1);
   const volume = volumes.find(v => v.address === mount.volume).name;
+  assert.deepEqual(svc.deploy.multiRegionConfig, { [mount.volumeConfig.region]: { numReplicas: 1 } });
+  assert.equal(mount.volumeConfig.sizeMB, 5000);
   assert(!mounts.has(volume));
   mounts.add(volume);
   stack.volumes[volume] = {};

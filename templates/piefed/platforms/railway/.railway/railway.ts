@@ -2,7 +2,7 @@ import { defineRailway, github, image, project, service, volume } from "railway/
 
 const region = "us-west2";
 const secret = { generator: '${{secret(64, "abcdef0123456789")}}', isSealed: true };
-const deploy = { region, restartPolicyType: "ON_FAILURE" as const, restartPolicyMaxRetries: 5 };
+const deploy = { multiRegionConfig: { [region]: { numReplicas: 1 } }, restartPolicyType: "ON_FAILURE" as const, restartPolicyMaxRetries: 5 };
 const privateOnly = { serviceDomains: {}, customDomains: {}, tcpProxies: {} };
 
 // Pass the already attached custom domain here in a private checkout only.
@@ -12,9 +12,9 @@ export function configuration(customDomain?: string) {
   if (customDomain !== undefined && (!customDomain || /(^|\.)railway\.app$/i.test(customDomain))) {
     throw new Error("Only pass an attached custom domain. Omit the argument for generated domains.");
   }
-  const data = volume("piefed-data", { region });
-  const database = volume("postgres-data", { region });
-  const queue = volume("redis-data", { region });
+  const data = volume("piefed-data", { region, sizeMB: 5000 });
+  const database = volume("postgres-data", { region, sizeMB: 5000 });
+  const queue = volume("redis-data", { region, sizeMB: 5000 });
 
   const db = service("postgres", {
     source: image("postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325"),
