@@ -12,9 +12,10 @@ if (( EUID == 0 )); then
     exec setpriv --reuid=python --regid=python --clear-groups --no-new-privs bash "$0"
 fi
 
-: "${SERVER_NAME:?}" "${PORT:?}" "${PGHOST:?}" "${REDIS_HOST:?}" "${SECRET_KEY:?}"
+SERVER_NAME=$(python /opt/railway/hostname.py)
+export SERVER_NAME
+: "${PORT:?}" "${PGHOST:?}" "${REDIS_HOST:?}" "${SECRET_KEY:?}"
 [[ $PORT =~ ^[0-9]+$ && $PORT -ge 1024 && $PORT -le 65535 ]]
-[[ $SERVER_NAME =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ && $SERVER_NAME != *.invalid ]]
 [[ $PGPASSWORD =~ ^[a-f0-9]{64}$ && $REDIS_PASSWORD =~ ^[a-f0-9]{64}$ && ${#SECRET_KEY} -ge 32 ]]
 export DATABASE_URL="postgresql+psycopg2://piefed:$PGPASSWORD@$PGHOST:5432/piefed"
 export CACHE_TYPE=RedisCache CACHE_REDIS_URL="redis://:$REDIS_PASSWORD@$REDIS_HOST:6379/0"
@@ -41,7 +42,12 @@ for attempt in {1..20}; do
     if curl -fsS --max-time 3 http://127.0.0.1:5000/health >/dev/null &&
        curl -fsS --max-time 3 http://127.0.0.1:8000/health | grep -qw connected &&
        timeout 20 celery -A celery_worker_docker.celery inspect ping -d "celery@$HOSTNAME" --timeout=4; then
-        sed -e "s/@PORT@/$PORT/g" -e "s/@DOMAIN@/$SERVER_NAME/g" /opt/railway/nginx.conf >/tmp/piefed.conf
+        route='return 503'
+        if [[ ${PIEFED_PUBLIC_HOST:-} == "$SERVER_NAME" ]]; then
+            route='proxy_pass http://127.0.0.1:5000'
+        fi
+        sed -e "s/@PORT@/$PORT/g" -e "s/@DOMAIN@/$SERVER_NAME/g" -e "s|@ROUTE@|$route|" \
+            /opt/railway/nginx.conf >/tmp/piefed.conf
         nginx -c /tmp/piefed.conf -g 'daemon off;' &
         wait -n || true
         echo "A required process exited" >&2

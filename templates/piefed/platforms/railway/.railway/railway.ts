@@ -1,13 +1,17 @@
 import { defineRailway, github, image, project, service, volume } from "railway/iac";
 
-// Replace in a private deployment checkout before planning. Never change in place.
-const hostname = "piefed.example.invalid";
 const region = "us-west2";
 const secret = { generator: '${{secret(64, "abcdef0123456789")}}', isSealed: true };
 const deploy = { region, restartPolicyType: "ON_FAILURE" as const, restartPolicyMaxRetries: 5 };
 const privateOnly = { serviceDomains: {}, customDomains: {}, tcpProxies: {} };
 
-export default defineRailway(() => {
+// Pass the already attached custom domain here in a private checkout only.
+export default defineRailway(() => configuration());
+
+export function configuration(customDomain?: string) {
+  if (customDomain !== undefined && (!customDomain || /(^|\.)railway\.app$/i.test(customDomain))) {
+    throw new Error("Only pass an attached custom domain. Omit the argument for generated domains.");
+  }
   const data = volume("piefed-data", { region });
   const database = volume("postgres-data", { region });
   const queue = volume("redis-data", { region });
@@ -35,17 +39,19 @@ export default defineRailway(() => {
     build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
     deploy,
     healthcheck: "/readyz", healthcheckTimeout: 600,
-    domains: [{ domain: hostname, port: 8080 }],
+    // The SDK's domains option describes custom domains only.
+    ...(customDomain !== undefined && { domains: [{ domain: customDomain, port: 8080 }] }),
     volumeMounts: { "/data": data },
     env: {
-      SERVER_NAME: hostname, PORT: "8080", SECRET_KEY: secret,
+      ...(customDomain !== undefined && { SERVER_NAME: customDomain }),
+      PORT: "8080", SECRET_KEY: secret,
       PGHOST: db.env.RAILWAY_PRIVATE_DOMAIN, PGPASSWORD: db.env.POSTGRES_PASSWORD,
       REDIS_HOST: redis.env.RAILWAY_PRIVATE_DOMAIN, REDIS_PASSWORD: redis.env.REDIS_PASSWORD,
       GUNICORN_WORKERS: "2", CELERY_CONCURRENCY: "2",
     },
   });
   return project("piefed", {
-    variables: { ignore: ["piefed/INITIAL_ADMIN_*", "piefed/MAIL_*"] },
+    variables: { ignore: ["piefed/INITIAL_ADMIN_*", "piefed/MAIL_*", "piefed/PIEFED_PUBLIC_HOST"] },
     resources: [db, redis, app, database, queue, data],
   });
-});
+}

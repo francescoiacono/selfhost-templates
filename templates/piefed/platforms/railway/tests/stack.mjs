@@ -2,9 +2,24 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { createRailwayContext, project } from "railway/iac";
-import define from "../.railway/railway.ts";
+import define, { configuration } from "../.railway/railway.ts";
 
-const { resources } = await define(createRailwayContext(), project);
+const defaults = await define(createRailwayContext(), project);
+const customHost = "forum.localtest.me";
+const custom = configuration(customHost);
+assert.throws(() => configuration("smoke-42.up.railway.app"), /custom domain/);
+const app = config => config.resources.find(r => r.name === "piefed");
+assert.equal(app(defaults).networking, undefined);
+assert.equal(app(defaults).variables.SERVER_NAME, undefined);
+assert.equal(app(defaults).variables.RAILWAY_PUBLIC_DOMAIN, undefined);
+assert(defaults.variables.ignore.includes("piefed/PIEFED_PUBLIC_HOST"));
+assert.equal(app(defaults).variables.PIEFED_PUBLIC_HOST, undefined);
+assert.deepEqual(app(custom).networking.customDomains, { [customHost]: { port: 8080 } });
+assert.equal(app(custom).variables.SERVER_NAME.value, customHost);
+assert.equal(app(custom).networking.serviceDomains, undefined);
+
+export const customMode = process.argv.includes("--custom");
+const { resources } = customMode ? custom : defaults;
 const services = resources.filter(r => r.type === "service");
 const volumes = resources.filter(r => r.type === "volume");
 assert.equal(services.length, 3);
@@ -40,13 +55,13 @@ for (const svc of services) {
   };
   if (svc.name === "piefed") {
     assert.equal(mount.mountPath, "/data");
-    assert.equal(svc.networking.customDomains[env.SERVER_NAME].port, Number(env.PORT));
+    assert.equal(env.PORT, "8080");
     assert.equal(svc.deploy.healthcheckPath, "/readyz");
     assert.equal(svc.deploy.preDeployCommand, undefined);
     local.image = "piefed-railway:local";
     local.networks.push("edge");
     local.ports = ["127.0.0.1::" + env.PORT];
-    env.SERVER_NAME = "piefed.test";
+    env.RAILWAY_PUBLIC_DOMAIN = customMode ? customHost : "smoke-42.up.railway.app";
     env.GUNICORN_WORKERS = env.CELERY_CONCURRENCY = "1";
   } else {
     assert.match(local.image, /@sha256:[a-f0-9]{64}$/);

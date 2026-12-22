@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { request } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
-import { stack, secret } from "./stack.mjs";
+import { stack, secret, customMode } from "./stack.mjs";
 
 const name = "pf-rail-" + secret().slice(0, 12);
 const env = stack.services.piefed.environment;
+const host = env.RAILWAY_PUBLIC_DOMAIN;
 const password = secret();
 const [originalMount] = stack.services.piefed.volumes;
 let port;
@@ -27,7 +28,7 @@ async function until(check, seconds = 150) {
   throw Error("Timeout waiting for " + check);
 }
 
-function http(path, body, token, host = env.SERVER_NAME) {
+function http(path, body, token, host = env.RAILWAY_PUBLIC_DOMAIN) {
   return new Promise((resolve, reject) => {
     const headers = { Host: host, "Content-Type": "application/json", "X-Real-IP": "127.0.0.1" };
     if (token) headers.Authorization = "Bearer " + token;
@@ -61,7 +62,9 @@ async function ready() {
 async function expectRefusal(reason) {
   compose("up", "-d");
   await until(() => !compose("ps", "-q", "piefed"));
-  assert(compose("logs", "piefed").includes(reason), reason);
+  const logs = compose("logs", "piefed");
+  assert(logs.includes(reason), reason);
+  assert.doesNotMatch(logs, /Starting gunicorn|Uvicorn running/);
   compose("rm", "-f", "piefed");
 }
 
@@ -69,6 +72,19 @@ const redis = (...args) => exec("redis", "sh", "-c",
   'export REDISCLI_AUTH="$REDIS_PASSWORD"; exec redis-cli "$@"', "redis-cli", ...args);
 const login = async () => (await api("user/login", { username: "operator", password })).jwt;
 try {
+  console.log(customMode ? "Custom domain" : "Generated domain");
+  if (!customMode) {
+    delete env.RAILWAY_PUBLIC_DOMAIN;
+    await expectRefusal("Missing or invalid RAILWAY_PUBLIC_DOMAIN");
+    env.RAILWAY_PUBLIC_DOMAIN = host;
+  } else {
+    env.RAILWAY_PUBLIC_DOMAIN = "different.localtest.me";
+    await expectRefusal("Hostname does not match");
+    env.RAILWAY_PUBLIC_DOMAIN = host;
+  }
+  env.PIEFED_PUBLIC_HOST = host;
+  await expectRefusal("Bootstrap requires closed ingress");
+  delete env.PIEFED_PUBLIC_HOST;
   await expectRefusal("Set valid INITIAL_ADMIN");
   assert.equal(sql("SELECT count(*) FROM pg_tables WHERE schemaname='public'"), "0");
   Object.assign(env, { INITIAL_ADMIN_NAME: "operator", INITIAL_ADMIN_EMAIL: "operator@example.org",
@@ -76,6 +92,20 @@ try {
   compose("up", "-d");
   await ready();
   assert(!compose("logs").includes(password));
+  assert.equal(sql("SELECT domain FROM instance WHERE id=1"), host);
+  assert.equal((await http("/readyz")).status, 200);
+  assert.equal((await http("/")).status, 503);
+  assert.equal((await http("/api/alpha/user/login", {})).status, 503);
+  assert.equal((await http("/", null, null, "healthcheck.railway.app")).status, 404);
+  assert.equal((await http("/readyz", null, null, "other.test")).status, 404);
+  assert.equal((await http("/notifications/stream?user_id=1")).status, 403);
+  assert.equal(sql("SELECT name FROM role JOIN user_role ON role.id=role_id WHERE user_id=1"), "Admin");
+  compose("stop", "piefed");
+  compose("rm", "-f", "piefed");
+  for (const key of Object.keys(env)) if (key.startsWith("INITIAL_ADMIN_")) delete env[key];
+  env.PIEFED_PUBLIC_HOST = host;
+  compose("up", "-d");
+  await ready();
   for (const service of ["postgres", "redis"]) {
     assert(!execFileSync("docker", ["port", compose("ps", "-q", service)]).length);
   }
@@ -104,7 +134,6 @@ try {
   for (const action of ["restart", "down"]) {
     compose(action);
     if (action === "down") {
-      for (const key of Object.keys(env)) if (key.startsWith("INITIAL_ADMIN_")) delete env[key];
       compose("up", "-d");
     }
     await ready();
@@ -117,10 +146,13 @@ try {
   await until(() => !compose("ps", "-q", "piefed"));
   assert(compose("logs", "piefed").includes("A required process exited"));
   compose("rm", "-f", "piefed");
-  env.SERVER_NAME = "changed.test";
+  env.RAILWAY_PUBLIC_DOMAIN = env.PIEFED_PUBLIC_HOST = customMode ?
+    "different.localtest.me" : "changed-42.up.railway.app";
+  if (customMode) env.SERVER_NAME = env.RAILWAY_PUBLIC_DOMAIN;
   await expectRefusal("Refusing a change of site domain");
   assert.equal(sql("SELECT count(*) FROM post"), "1");
-  env.SERVER_NAME = "piefed.test";
+  env.RAILWAY_PUBLIC_DOMAIN = env.PIEFED_PUBLIC_HOST = host;
+  if (customMode) env.SERVER_NAME = host;
   stack.volumes.empty = {};
   stack.services.piefed.volumes = ["empty:/data"];
   await expectRefusal("Incomplete setup or mismatched volume");
