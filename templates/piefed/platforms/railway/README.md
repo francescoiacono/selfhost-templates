@@ -8,7 +8,7 @@ Railway permits [one volume per service](https://docs.railway.com/volumes/refere
 
 | Service | Storage | Network and duties |
 | --- | --- | --- |
-| piefed | piefed-data at /data | Only custom HTTPS domain, targeting port 8080. Nginx fronts Gunicorn. Celery, Supercronic and Uvicorn share this container. |
+| piefed | piefed-data at /data | One generated or custom HTTPS domain, targeting port 8080. Nginx fronts Gunicorn. Celery, Supercronic and Uvicorn share this container. |
 | postgres | postgres-data at /var/lib/postgresql/data | Private 5432. PostgreSQL 17.12, cluster under pgdata to avoid filesystem metadata at the volume root. |
 | redis | redis-data at /data | Private 6379. Redis 7.2.17 with password and append-only persistence. DB 0 for cache and pub/sub, DB 1 for Celery. |
 
@@ -20,7 +20,7 @@ Gunicorn and Uvicorn listen only on loopback. Celery consumes the upstream celer
 
 ## Local validation
 
-Use Docker Engine with BuildKit and Compose v2, Node 24 and npm. From this directory, run
+Use Docker Engine with BuildKit and Compose v2, Node 24, npm and Python 3. From this directory, run
 
 ```sh
 npm ci --ignore-scripts
@@ -31,25 +31,45 @@ npm run smoke
 
 For a builder behind a TLS inspection proxy, the optional `--secret id=ca,src=/path/to/trusted-ca-bundle` passes a trusted bundle for curl and pip during the build. Avoid disabling TLS checks.
 
-The check type-checks with the pinned official `railway/iac` SDK and evaluates the service definitions offline. The smoke test converts selected SDK fields to a random local Compose project, substituting Docker DNS, test credentials, one Gunicorn and one Celery worker, a test hostname and a random loopback port. It runs the declared database images and Redis command. It never contacts Railway. It cleans up its own volumes on exit. After a forced interruption, inspect `docker compose ls -a` and remove only the matching disposable project.
+The check tests hostname validation, type-checks with the pinned official `railway/iac` SDK and evaluates the service definitions offline. The smoke test converts selected SDK fields to a random local Compose project, substituting Docker DNS, test credentials, one Gunicorn and one Celery worker, simulated Railway hostnames and a random loopback port. It runs generated and custom sites in separate projects, verifies refusal before bootstrap, checks the health-only gate and then explicitly enables traffic after removing credentials. It runs the declared database images and Redis command. It never contacts Railway. It cleans up its own volumes on exit. After a forced interruption, inspect `docker compose ls -a` and remove only the matching disposable project.
 
 The local test cannot certify the Railway planner, image references, network, secrets, volume attachment, certificates or billing. Do not point it at deployment credentials.
 
-## Future authorized Railway trial
+## Choosing a permanent hostname
 
-These steps describe a future trial. **Planning needs an authenticated target. Applying changes can incur charges.** Obtain separate approval before creating or changing Railway resources. No Railway token is required for local checks or CI.
+**Generated is the default for new sites.** No purchased DNS name is required. A generated Railway URL is public and becomes part of every local federation identity. Choose a custom domain before first boot if you need control of the name outside Railway. Changing either kind of hostname later is refused, even when the replacement endpoint is valid. Never delete or regenerate a populated site's domain as a troubleshooting step.
 
-1. Review [Infrastructure as Code](https://docs.railway.com/infrastructure-as-code), the [TypeScript reference](https://docs.railway.com/infrastructure-as-code/reference) and [CLI discovery and flags](https://docs.railway.com/cli/config). The project file lives under this directory. Use Node 24, the locked npm dependencies and Railway CLI 5.91.2 or a compatible later version. Use a new dedicated project and environment. Full-project ownership can delete unrelated resources.
-2. In a private deployment checkout, replace `piefed.example.invalid` with a permanent lowercase DNS hostname without a scheme, port or path. Select a region before creating volumes. Keep the file out of public commits once customized. Review the GitHub owner, repository, branch and root directory. The default source requires this adapter to be merged to main. Use a controlled release branch or fork for upgrades. Verify GitHub permissions and that Railway builds this directory's Dockerfile using this directory as context.
-3. From this directory run the read-only preview below with the intended target IDs. Check the resource list, private DNS references, generated values, image digests, volume paths, region and costs. Stop on any unexpected deletion, replacement, public database endpoint or secret change.
+The [IaC reference](https://docs.railway.com/infrastructure-as-code/reference#custom-domains) excludes generated service domains. On 2026-12-22 the offline SDK 3.26.0 check confirmed that `domains` produces `networking.customDomains`. The default application definition therefore omits domains and SERVER_NAME. [CLI 5.91.2](https://github.com/railwayapp/cli/blob/v5.91.2/src/commands/config/mod.rs#L1942) omits service domains on import. Its [planner](https://github.com/railwayapp/cli/blob/v5.91.2/src/iac/change_set.rs#L1235-L1260) also diagnoses attempts to register a missing custom domain on an existing service. Attach the endpoint separately. Neither an SDK object nor an empty networking block proves what routes exist on Railway.
+
+The [variable reference](https://docs.railway.com/variables/reference#railway-provided-variables) describes RAILWAY_PUBLIC_DOMAIN as the public service or customer domain. It does not promise a value before attachment or a selection order among multiple endpoints. Use one public endpoint on piefed only. Never set this Railway-provided variable yourself. The runtime accepts a single lowercase label under `.up.railway.app` by default. A custom hostname requires an exact SERVER_NAME match. Schemes, ports, paths, whitespace, case differences, malformed labels, reserved names and placeholders fail before migrations. The resolved bare hostname is used for PieFed, CORS, Nginx and both health routes.
+
+## Review plan for [trial #7](https://github.com/francescoiacono/selfhost-templates/issues/7)
+
+This is a two-phase setup with a separate decision to admit users. It has not been tried on Railway. **No live plan, provisioning, domain attachment or exposure is authorized by these instructions.** Agree the target, budget limit, duration, region, hostname strategy and shutdown owner first. Obtain approval for authenticated planning and a separate approval for any billable changes. Recheck merged CI, the release and marketplace rules.
+
+### 1. Prepare the endpoint with ingress closed
+
+1. Use a private checkout and a fresh dedicated environment. Review [project ownership](https://docs.railway.com/infrastructure-as-code) and the [CLI flags](https://docs.railway.com/cli/config). Select the region and verify the GitHub branch contains the reviewed adapter and builds this directory. Keep PIEFED_PUBLIC_HOST and all INITIAL_ADMIN_* variables absent. For a new service, start with the unmodified domain-free definition for either path. For an existing custom site, preserve its exact custom setting as described below **before planning**.
+2. Only in the approved planning session, preview from this directory. Require exactly the three services and volumes above, private dependencies, expected secret references and no unexpected routes, deletion, volume replacement or secret rotation. Review a fresh plan before each apply. Never confirm destructive changes automatically.
 
 ```sh
 railway config plan --file .railway/railway.ts --project "$PROJECT_ID" --environment "$ENVIRONMENT_ID"
 ```
 
-4. Only after approval, use `railway config apply` with those same file and target flags and review the interactive confirmation. Do not automatically confirm destructive changes. The application refuses the placeholder domain and refuses to initialize without credentials. If a first deployment starts early it should fail closed. Set the variables below on the application service, then redeploy. Keep DNS disconnected until the administrative account exists.
-5. Verify the generated secrets and [private networking](https://docs.railway.com/networking/private-networking) on a clean project. Confirm image digest support, Redis shell expansion, private DNS, authentication and no TCP proxies. The database images must listen on Railway's assigned address families. Check the application UID and volume ownership. Inspect the migration result and five child processes before admitting users.
-6. Configure the exact DNS records requested by Railway and wait for certificate issuance. Confirm HTTPS login, the administrator role, registration policy, client IP at `/test_ip`, community/post creation, actual media uploads, notifications, mail, queue processing and cron. Recreate each service with its existing volume. Validate backups and monitor costs before considering provider support.
+3. After provisioning approval, use the same target flags for a reviewed interactive apply. Early application starts should fail closed without a domain or bootstrap credentials. Confirm service creation and private connectivity independently. If Railway requires a healthy deployment before allocating a name, stop and review the workflow. Never initialize against a temporary hostname.
+4. Obtain explicit approval to attach a public endpoint, even while the app is gated. In **piefed → Settings → Networking**, choose **Generate Domain** targeting port 8080. The [CLI equivalent](https://docs.railway.com/cli/domain) is `railway domain --service piefed --port 8080` with no domain argument in the verified project and environment. This command **creates** a domain. Use the dashboard or `railway domain list` to inspect an existing one. Record the exact assigned hostname privately and agree that permanent name with the maintainer before initialization.
+5. **Custom alternative** — skip generation. Attach the owned hostname on port 8080 in the dashboard, follow Railway's DNS instructions and check certificate issuance. In the private IaC file pass that exact hostname as the sole argument to `configuration()` in the default export. This supplies the existing custom route and matching SERVER_NAME together. Review the resulting plan before applying. Never pass a generated hostname as an IaC custom domain.
+6. Confirm one endpoint, the correct target port, certificate, no database/cache domains or proxies and an exact RAILWAY_PUBLIC_DOMAIN on the application deployment. Inspect just that variable, never dump the environment. If absent or stale, review a fresh deployment after attachment. Stop if still ambiguous. No request Host header, private address or guessed URL can substitute.
+
+### 2. Bootstrap, verify and authorize access
+
+1. Keep PIEFED_PUBLIC_HOST absent. Set the three temporary credentials below and start the application with the confirmed domain. Failed validation or initialization must leave the listener closed. Verify the stored instance domain, identity marker and admin role. After internal readiness, `/readyz` should return 200, ordinary site and login requests 503 and the stream 403. Check these from the public edge. The gate controls incoming HTTP only. Isolate outgoing mail and federation during the trial.
+2. Remove **all** INITIAL_ADMIN_* variables and redeploy. Verify the same identity and closed routes. Review login and registration policy through a trusted private operator session. Obtain separate maintainer approval for user traffic. Only then set the ignored service variable PIEFED_PUBLIC_HOST to the exact permanent hostname and redeploy. A mismatched confirmation, remaining bootstrap variables or a fresh database prevents opening. Verify the previous deployment has stopped. To close access again, remove the confirmation, redeploy and check for 503. Disconnect public routing immediately if traffic still gets through.
+3. Complete #7's checks for edge IPs, HTTPS login, actual uploads, SMTP, controlled federation, restart persistence, cost and recovery. Verify the generated domain survives a reapply before trusting that workflow. Domain allocation timing, variable refresh, custom-domain reconciliation and routing during failed rollouts remain Railway-only questions.
+
+### Future marketplace inputs
+
+Offer generated hosting by default and an optional owned hostname, plus region and temporary admin credentials. Explain permanence, the public endpoint and the separate post-bootstrap approval. Never prefill a domain, password or ingress confirmation. Keep generated dependency secrets and platform variables out of buyer inputs. Do not promise one-click installation or list this draft before an approved end-to-end trial.
 
 ### Secrets and first boot
 
@@ -64,7 +84,7 @@ Set the following ignored variables **on piefed only** through the secure variab
 | INITIAL_ADMIN_PASSWORD | Unique password-manager output, 20–72 bytes, no surrounding whitespace. Seal this value. |
 | MAIL_* | Optional [SMTP settings](../../README.md#first-deployment). Configure and test recovery before registration. |
 
-Remove the three bootstrap variables after success and redeploy. They are removed from application child environments before launch. Treat the original container and Railway environment as sensitive until replaced. The file ignores these variables and mail settings on subsequent plans. All other service variables are managed. Tune concurrency in the project definition.
+Remove the three bootstrap variables after success and redeploy. They are removed from application child environments before launch. Treat the original container and Railway environment as sensitive until replaced. The file ignores these variables, PIEFED_PUBLIC_HOST and mail settings on subsequent plans. All other service variables are managed. Tune concurrency in the project definition.
 
 The supervisor takes a volume lock, waits for authenticated Redis and PostgreSQL connections and takes a session-level PostgreSQL advisory lock. A fresh database and unused application state require valid credentials before migrations. The bootstrap feeds them in memory to the pinned upstream CLI and checks the Admin role. Upstream `init-db` **drops tables**. It is used only immediately after migrating a previously empty database. The CLI prompt adapter depends on this exact release. Review it on upgrades.
 
@@ -74,7 +94,7 @@ Later starts require the original domain and a volume marker matching the databa
 
 Railway [terminates TLS](https://docs.railway.com/networking/public-networking/specs-and-limits) and forwards HTTP to Nginx on PORT. Only the configured host is routed to PieFed. Nginx sets the canonical host and HTTPS scheme, uses the edge's X-Real-IP, strips CF-Connecting-IP and limits uploads to 32 MiB. Validate client IP handling at the real edge. Avoid untrusted private peers that could forge edge headers.
 
-Ingress opens after migrations, web and notification checks, Redis connectivity and a targeted Celery ping. The [Railway healthcheck](https://docs.railway.com/deployments/healthchecks) requests `/readyz` with Host `healthcheck.railway.app` and has a 600-second deployment timeout. Once running, this path checks web responsiveness. It cannot detect a stalled worker, a missed cron run or every dependency outage. Monitor queue depth, cron_job_log, failed tasks, Redis memory and disk use separately.
+The health listener starts after migrations, web and notification checks, Redis connectivity and a targeted Celery ping. The [Railway healthcheck](https://docs.railway.com/deployments/healthchecks) requests `/readyz` with Host `healthcheck.railway.app` and has a 600-second deployment timeout. This path checks web responsiveness even while normal traffic is blocked. Unknown hosts receive 404. It cannot detect a stalled worker, a missed cron run or every dependency outage. Monitor queue depth, cron_job_log, failed tasks, Redis memory and disk use separately.
 
 The pinned [notification server](https://codeberg.org/rimu/pyfedi/src/tag/v1.9.8/fastapi_server.py) accepts a user ID without checking session ownership. It still handles private pub/sub and HTTP dispatch. Nginx denies public `/notifications/stream` and NOTIF_SERVER remains unset. Live browser push is unavailable. Require a verified authorization mechanism before enabling it.
 
@@ -82,7 +102,7 @@ The pinned [notification server](https://codeberg.org/rimu/pyfedi/src/tag/v1.9.8
 
 Use [Railway volume backups](https://docs.railway.com/volumes/backups) and encrypted off-platform copies. No schedules are provisioned by this draft. Block ingress, drain work and stop piefed before a coordinated backup. Take a custom-format pg_dump of piefed as the piefed role and archive application data including hidden files and state. Stop Redis cleanly before copying its entire data directory including the AOF manifest and segments. Retain the exact image, configuration revision, hostname and recovery secrets. Separate online snapshots need not be mutually consistent.
 
-Restore into isolated empty volumes without external traffic. Restore PostgreSQL with pg_restore --exit-on-error --no-owner into the empty piefed database, restore both filesystems with ownership intact, start the dependencies, then start the matching app without bootstrap variables. Confirm the fingerprint, administrator login, uploaded media and pending jobs before switching traffic. Prevent duplicate delivery and federation from a recovery copy. Never run both copies against the production domain.
+Restore into isolated empty volumes without external traffic. Restore PostgreSQL with pg_restore --exit-on-error --no-owner into the empty piefed database, restore both filesystems with ownership intact, start the dependencies, then start the matching app with the original endpoint, no bootstrap variables and PIEFED_PUBLIC_HOST unset. Confirm the fingerprint, administrator login, uploaded media and pending jobs before switching traffic. Prevent duplicate delivery and federation from a recovery copy. Never run both copies against the production domain.
 
 Before upgrading, review upstream migrations, CLI prompts and dependency pins. Test on a restored copy, back up, stop writers and review the new plan. Migrations run at app startup because pre-deploy has no mounted volume. Roll back by restoring the entire matched snapshot and prior image. Handle PostgreSQL major changes as separate migrations.
 

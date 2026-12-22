@@ -8,7 +8,7 @@
     "typescript": "7.1.2"
   },
   "scripts": {
-    "check": "tsc --noEmit --module nodenext --target es2022 --strict .railway/railway.ts && node tests/stack.mjs",
-    "smoke": "node tests/smoke.mjs"
+    "check": "tsc --noEmit --module nodenext --target es2022 --strict .railway/railway.ts && node tests/stack.mjs && python3 tests/hostname.py",
+    "smoke": "node tests/smoke.mjs && node tests/smoke.mjs --custom"
   }
 }

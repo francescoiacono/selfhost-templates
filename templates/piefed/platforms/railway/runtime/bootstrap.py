@@ -58,6 +58,8 @@ with connection.cursor() as cur:
                 "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'")
     fresh = cur.fetchone()[0] == 0
     if fresh:
+        if os.environ.get("PIEFED_PUBLIC_HOST"):
+            raise SystemExit("Bootstrap requires closed ingress")
         if state.exists() or any(Path("/data/media").iterdir()):
             raise SystemExit("Refusing empty database with existing application state")
         if (not re.fullmatch(r"[a-z][a-z0-9_]{2,29}", admin)
