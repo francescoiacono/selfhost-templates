@@ -29,7 +29,7 @@ docker build -t piefed-railway:local .
 npm run smoke
 ```
 
-For a builder behind a TLS inspection proxy, the optional `--secret id=ca,src=/path/to/trusted-ca-bundle` passes a trusted bundle for curl and pip during the build. Avoid disabling TLS checks.
+Railway rejects Dockerfile secret mounts even when optional. Use a builder with a trusted network path for package downloads. Do not disable TLS verification.
 
 The check tests hostname validation, type-checks with the pinned official `railway/iac` SDK and evaluates the service definitions offline. The smoke test converts selected SDK fields to a random local Compose project, substituting Docker DNS, test credentials, one Gunicorn and one Celery worker, simulated Railway hostnames and a random loopback port. It runs generated and custom sites in separate projects, verifies refusal before bootstrap, checks the health-only gate and then explicitly enables traffic after removing credentials. It runs the declared database images and Redis command. It never contacts Railway. It cleans up its own volumes on exit. After a forced interruption, inspect `docker compose ls -a` and remove only the matching disposable project.
 

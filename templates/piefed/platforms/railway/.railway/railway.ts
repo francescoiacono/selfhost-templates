@@ -2,7 +2,7 @@ import { defineRailway, github, image, project, service, volume } from "railway/
 
 const region = "us-west2";
 const secret = { generator: '${{secret(64, "abcdef0123456789")}}', isSealed: true };
-const deploy = { region, restartPolicyType: "ON_FAILURE" as const, restartPolicyMaxRetries: 5 };
+const deploy = { multiRegionConfig: { [region]: { numReplicas: 1 } }, restartPolicyType: "ON_FAILURE" as const, restartPolicyMaxRetries: 5 };
 const privateOnly = { serviceDomains: {}, customDomains: {}, tcpProxies: {} };
 
 // Pass the already attached custom domain here in a private checkout only.

@@ -5,9 +5,7 @@ ARG TARGETARCH
 ENV PATH="/venv/bin:$PATH" FLASK_APP=pyfedi.py PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 
-# The CA secret is optional for builders behind an HTTPS inspection proxy.
-RUN --mount=type=secret,id=ca set -eu; \
-    if [ -f /run/secrets/ca ]; then export CURL_CA_BUNDLE=/run/secrets/ca PIP_CERT=/run/secrets/ca; fi; \
+RUN set -eu; \
     apt-get update; \
     apt-get install -y --no-install-recommends gcc libc6-dev libpq-dev pkg-config \
         ca-certificates curl tini nginx libpq5 tesseract-ocr tesseract-ocr-eng; \
